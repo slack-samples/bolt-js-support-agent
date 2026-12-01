@@ -89,6 +89,8 @@ asks you to perform a Slack action like sending a message or creating a canvas.
 
 const SLACK_MCP_URL = 'https://mcp.slack.com/mcp';
 
+export const MAX_TURNS = 50;
+
 export const caseyAgent = new Agent({
   name: 'Casey',
   instructions: CASEY_SYSTEM_PROMPT,
@@ -120,11 +122,11 @@ export async function runCasey(inputItems, deps) {
     try {
       await mcpServer.connect();
       const agentWithMcp = caseyAgent.clone({ mcpServers: [mcpServer] });
-      return await run(agentWithMcp, inputItems, { context: deps });
+      return await run(agentWithMcp, inputItems, { context: deps, maxTurns: MAX_TURNS });
     } finally {
       await mcpServer.close();
     }
   }
 
-  return await run(caseyAgent, inputItems, { context: deps });
+  return await run(caseyAgent, inputItems, { context: deps, maxTurns: MAX_TURNS });
 }
