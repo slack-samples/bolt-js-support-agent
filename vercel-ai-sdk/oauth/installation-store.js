@@ -1,3 +1,4 @@
+import { webApi } from '@slack/bolt';
 import { del, get, list, put } from '@vercel/blob';
 
 /**
@@ -11,21 +12,26 @@ function installationDir(enterpriseId, teamId, isEnterpriseInstall) {
   return `installations/${enterpriseId || 'none'}-${team || 'none'}`;
 }
 
-/**
- * OAuth installation store backed by a private Vercel Blob store, with a bot token fallback for before anyone
- * completes OAuth.
- */
 export class BlobInstallationStore {
   /**
    * @param {object} [options]
    * @param {{ put: typeof put, get: typeof get, del: typeof del, list: typeof list }} [options.blob]
    * @param {string} [options.fallbackBotToken]
+   * @param {{ auth: { test: () => Promise<{ bot_id?: string, team_id?: string, user_id?: string }> } }} [options.client]
    */
-  constructor({ blob = { put, get, del, list }, fallbackBotToken = process.env.SLACK_BOT_TOKEN } = {}) {
+  constructor({
+    blob = { put, get, del, list },
+    fallbackBotToken = process.env.SLACK_BOT_TOKEN,
+    client = new webApi.WebClient(fallbackBotToken),
+  } = {}) {
     /** @private */
     this._blob = blob;
     /** @private @type {string | undefined} */
     this._fallbackBotToken = fallbackBotToken;
+    /** @private */
+    this._client = client;
+    /** @private @type {{ bot_id?: string, team_id?: string, user_id?: string } | undefined} */
+    this._fallbackAuth = undefined;
   }
 
   /**
@@ -46,23 +52,16 @@ export class BlobInstallationStore {
    * @returns {Promise<import('@slack/bolt').Installation>}
    */
   async fetchInstallation(query) {
-    try {
-      const dir = installationDir(query.enterpriseId, query.teamId, query.isEnterpriseInstall);
-      const installation = await this._read(`${dir}/app-latest.json`);
-      if (!installation) {
-        throw new Error(`No installation data found (enterprise_id: ${query.enterpriseId}, team_id: ${query.teamId})`);
-      }
-      if (query.userId && installation.user.id !== query.userId) {
-        const userInstallation = await this._read(`${dir}/user-${query.userId}-latest.json`);
-        installation.user = userInstallation?.user ?? { id: installation.user.id, token: undefined, scopes: undefined };
-      }
-      return installation;
-    } catch {
-      if (this._fallbackBotToken) {
-        return /** @type {any} */ ({ bot: { token: this._fallbackBotToken } });
-      }
-      throw new Error('No installation found and no fallback bot token configured');
+    const dir = installationDir(query.enterpriseId, query.teamId, query.isEnterpriseInstall);
+    const installation = await this._read(`${dir}/app-latest.json`);
+    if (!installation) {
+      return /** @type {any} */ ({ bot: await this._fetchFallbackBot(query) });
     }
+    if (query.userId && installation.user.id !== query.userId) {
+      const userInstallation = await this._read(`${dir}/user-${query.userId}-latest.json`);
+      installation.user = userInstallation?.user ?? { id: installation.user.id, token: undefined, scopes: undefined };
+    }
+    return installation;
   }
 
   /**
@@ -76,6 +75,29 @@ export class BlobInstallationStore {
     if (blobs.length > 0) {
       await this._blob.del(blobs.map((b) => b.pathname));
     }
+  }
+
+  /**
+   * @private
+   * @param {import('@slack/bolt').InstallationQuery<boolean>} query
+   * @returns {Promise<{ id?: string, token: string, userId?: string }>}
+   */
+  async _fetchFallbackBot(query) {
+    if (!this._fallbackBotToken) {
+      throw new Error('No installation found and no fallback bot token configured');
+    }
+    if (!this._fallbackAuth) {
+      this._fallbackAuth = await this._client.auth.test();
+    }
+    if (this._fallbackAuth.team_id !== query.teamId) {
+      throw new Error(`No installation found and SLACK_BOT_TOKEN belongs to another team (team_id: ${query.teamId})`);
+    }
+    console.warn(`No installation found (team_id: ${query.teamId}); falling back to SLACK_BOT_TOKEN`);
+    return {
+      id: this._fallbackAuth.bot_id,
+      token: this._fallbackBotToken,
+      userId: this._fallbackAuth.user_id,
+    };
   }
 
   /**

@@ -75,6 +75,19 @@ describe('BlobInstallationStore', () => {
     assert.deepStrictEqual(fetched.user, { id: 'U1', token: 'xoxp-1' });
   });
 
+  it("drops the user token for someone who hasn't installed", async () => {
+    const store = new BlobInstallationStore({ blob });
+    await store.storeInstallation({
+      team: { id: 'T1' },
+      user: { id: 'U1', token: 'xoxp-1' },
+      bot: { token: 'xoxb-1', userId: 'UBOT', id: 'B1' },
+      isEnterpriseInstall: false,
+    });
+    const fetched = await store.fetchInstallation({ teamId: 'T1', userId: 'U3', isEnterpriseInstall: false });
+    assert.strictEqual(fetched.bot.token, 'xoxb-1');
+    assert.strictEqual(fetched.user.token, undefined);
+  });
+
   it('keys enterprise installs by enterprise', async () => {
     const store = new BlobInstallationStore({ blob });
     await store.storeInstallation({
@@ -92,10 +105,39 @@ describe('BlobInstallationStore', () => {
     assert.strictEqual(fetched.bot.token, 'xoxb-1');
   });
 
-  it('falls back to the bot token when nothing is stored', async () => {
-    const store = new BlobInstallationStore({ blob, fallbackBotToken: 'xoxb-fallback' });
+  it('falls back to the bot token and its auth.test IDs when nothing is stored', async () => {
+    const client = {
+      auth: { test: mock.fn(async () => ({ ok: true, bot_id: 'B0', team_id: 'T1', user_id: 'UBOT' })) },
+    };
+    const store = new BlobInstallationStore({ blob, fallbackBotToken: 'xoxb-fallback', client });
     const fetched = await store.fetchInstallation({ teamId: 'T1', isEnterpriseInstall: false });
-    assert.deepStrictEqual(fetched, { bot: { token: 'xoxb-fallback' } });
+    assert.deepStrictEqual(fetched, { bot: { id: 'B0', token: 'xoxb-fallback', userId: 'UBOT' } });
+    await store.fetchInstallation({ teamId: 'T1', isEnterpriseInstall: false });
+    assert.strictEqual(client.auth.test.mock.callCount(), 1);
+  });
+
+  it("throws when nothing is stored and the bot token is another team's", async () => {
+    const client = {
+      auth: { test: mock.fn(async () => ({ ok: true, bot_id: 'B0', team_id: 'T1', user_id: 'UBOT' })) },
+    };
+    const store = new BlobInstallationStore({ blob, fallbackBotToken: 'xoxb-fallback', client });
+    await assert.rejects(store.fetchInstallation({ teamId: 'T2', isEnterpriseInstall: false }), {
+      message: 'No installation found and SLACK_BOT_TOKEN belongs to another team (team_id: T2)',
+    });
+  });
+
+  it('throws a Blob error instead of falling back to the bot token', async () => {
+    blob.get = mock.fn(async () => {
+      throw new Error('Failed to fetch blob: 503 Service Unavailable');
+    });
+    const client = {
+      auth: { test: mock.fn(async () => ({ ok: true, bot_id: 'B0', team_id: 'T1', user_id: 'UBOT' })) },
+    };
+    const store = new BlobInstallationStore({ blob, fallbackBotToken: 'xoxb-fallback', client });
+    await assert.rejects(store.fetchInstallation({ teamId: 'T1', isEnterpriseInstall: false }), {
+      message: 'Failed to fetch blob: 503 Service Unavailable',
+    });
+    assert.strictEqual(client.auth.test.mock.callCount(), 0);
   });
 
   it("throws when nothing is stored and there's no fallback", async () => {

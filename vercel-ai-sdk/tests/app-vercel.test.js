@@ -4,6 +4,8 @@ import { afterEach, before, describe, it, mock } from 'node:test';
 
 import { WebClient } from '@slack/web-api';
 
+import { BlobInstallationStore } from '../oauth/installation-store.js';
+
 describe('app-vercel', () => {
   let handler;
   let receiver;
@@ -42,6 +44,9 @@ describe('app-vercel', () => {
 
   it('acks the issue modal submission, then posts the issue to a DM', async () => {
     const { promise: posted, resolve } = Promise.withResolvers();
+    mock.method(BlobInstallationStore.prototype, 'fetchInstallation', async () => ({
+      bot: { id: 'B123', token: 'xoxb-test', userId: 'UBOT' },
+    }));
     mock.method(WebClient.prototype, 'apiCall', async (method, args) => {
       if (method === 'chat.postMessage') resolve(args);
       return { ok: true, channel: { id: 'D123' } };
