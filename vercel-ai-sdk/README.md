@@ -377,7 +377,7 @@ The `tools` directory contains five IT support tools defined using `tool()` from
 
 ### `/thread-context`
 
-The `store.js` file keeps conversation history in [Vercel Runtime Cache](https://vercel.com/docs/runtime-cache), keyed by channel, thread, and user, so each person in a thread has their own conversation. This enables multi-turn conversations where Casey remembers previous context within a thread. Entries expire after 24 hours. Outside Vercel, such as with `slack run`, the store falls back to an in-memory cache.
+The `store.js` file keeps conversation history in [Vercel Runtime Cache](https://vercel.com/docs/runtime-cache), keyed by channel, thread, and user, so each person in a thread has their own conversation. This enables multi-turn conversations where Casey remembers previous context within a thread. Entries expire after 24 hours. Outside Vercel, such as with `slack run`, the store falls back to an in-memory cache. That cache has no size limit and drops an expired entry only when it's read, so a long-running `slack run` keeps every thread until it restarts.
 
 ### `/oauth`
 
