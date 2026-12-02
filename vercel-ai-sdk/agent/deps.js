@@ -1,6 +1,3 @@
-/**
- * Dependencies passed to the Casey agent as run context.
- */
 export class CaseyDeps {
   /**
    * @param {import('@slack/web-api').WebClient} client

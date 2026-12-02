@@ -1,8 +1,5 @@
 import { getCache } from '@vercel/functions';
 
-/**
- * Conversation history store backed by Vercel Runtime Cache, with an in-memory fallback outside Vercel.
- */
 export class ConversationStore {
   /**
    * @param {import('@vercel/functions').RuntimeCache} [cache]

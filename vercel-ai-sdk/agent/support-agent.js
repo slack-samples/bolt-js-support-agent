@@ -93,7 +93,6 @@ const SLACK_MCP_URL = 'https://mcp.slack.com/mcp';
 export const MODEL = 'anthropic/claude-sonnet-5.5';
 
 /**
- * Create the Casey agent for one run, with the Slack MCP Server tools when connected.
  * @param {import('./deps.js').CaseyDeps} deps
  * @param {import('ai').ToolSet} [mcpTools]
  */
@@ -119,7 +118,6 @@ export function createCaseyAgent(deps, mcpTools = {}) {
 }
 
 /**
- * Run the Casey agent, optionally connecting to the Slack MCP server.
  * @param {import('ai').ModelMessage[]} messages
  * @param {import('./deps.js').CaseyDeps} deps
  * @returns {Promise<{ text: string, messages: import('ai').ModelMessage[] }>}

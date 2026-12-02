@@ -15,12 +15,9 @@ export async function handleIssueSubmission({ ack, body, client, context, logger
     const category = /** @type {string} */ (values.category_block.category_select.selected_option?.value);
     const description = /** @type {string} */ (values.description_block.description_input.value);
 
-    // Open a DM with the user
     const dm = await client.conversations.open({ users: userId });
     const channelId = /** @type {string} */ (dm.channel?.id);
 
-    // Post the issue message with metadata so the message handler can
-    // identify it and run the agent on behalf of the original user
     const userMessage = `*Category:* ${category}\n*Description:* ${description}`;
     await client.chat.postMessage({
       channel: channelId,

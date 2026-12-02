@@ -1,7 +1,6 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 
-/** User permissions lookup tool for the Casey agent. */
 export const lookupUserPermissions = tool({
   description:
     "Look up a user's access permissions and group memberships for a given system. " +

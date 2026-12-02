@@ -1,7 +1,6 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 
-/** Support ticket creation tool for the Casey agent. */
 export const createSupportTicket = tool({
   description:
     'Create a new IT support ticket for issues that require human follow-up. ' +

@@ -1,7 +1,6 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 
-/** Password reset tool for the Casey agent. */
 export const triggerPasswordReset = tool({
   description:
     'Trigger a password reset for a specified user account. ' +

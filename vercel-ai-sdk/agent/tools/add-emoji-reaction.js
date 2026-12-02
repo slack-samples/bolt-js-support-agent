@@ -19,7 +19,6 @@ const EMOJI_DESCRIPTION =
   '- Agreement/acknowledgment: thumbsup, ok_hand, saluting_face, +1\n\n' +
   'Do not use eyes (added automatically) or white_check_mark (reserved for mark_resolved).';
 
-/** Emoji reaction tool for the Casey agent. */
 export const addEmojiReaction = tool({
   description: EMOJI_DESCRIPTION,
   inputSchema: z.object({

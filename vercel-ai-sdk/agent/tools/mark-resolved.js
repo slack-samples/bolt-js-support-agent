@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 import { CaseyDeps } from '../deps.js';
 
-/** Mark resolved tool for the Casey agent. */
 export const markResolved = tool({
   description:
     "Mark the user's issue as resolved by adding a green check mark reaction to the parent thread message. " +
