@@ -283,7 +283,7 @@ Once Casey is running, there are several ways to interact:
 
 **Assistant Panel** — Click _Add Agent_ in the top-right corner of Slack, select Casey from the list, then pick a suggested prompt or type a message.
 
-**Stop button** — While Casey is thinking, click the stop button on its loading indicator. Casey aborts the run, confirms the stop in the thread, and posts no reply.
+**Stop button** — While Casey is thinking, click the stop button on its loading indicator. Casey aborts the run, confirms the stop in the thread, and posts no reply. The stop applies to the whole thread, so it also ends runs for other people's messages there.
 
 Casey will add a :white_check_mark: reaction when it believes an issue has been resolved, and occasionally adds a contextual emoji reaction to keep things friendly.
 
