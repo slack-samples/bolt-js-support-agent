@@ -344,7 +344,7 @@ The `support-agent.js` file defines the OpenAI Agents SDK Agent with a system pr
 
 The `deps.js` file defines the `CaseyDeps` class passed to the agent at runtime, providing access to the Slack client and conversation context.
 
-The `tools` directory contains five IT support tools defined using `tool()` from `@openai/agents`. Tools return plain strings.
+The `tools` directory contains seven IT support tools defined using `tool()` from `@openai/agents`. Tools return plain strings.
 
 ### `/thread-context`
 
