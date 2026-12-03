@@ -115,6 +115,8 @@ const ALLOWED_TOOLS = [
 
 const SLACK_MCP_URL = 'https://mcp.slack.com/mcp';
 
+export const sdk = { query };
+
 /**
  * @typedef {Object} CaseyDeps
  * @property {import('@slack/web-api').WebClient} client
@@ -231,7 +233,7 @@ export async function runCaseyAgent(text, sessionId = undefined, deps = undefine
   const responseParts = [];
   let newSessionId = null;
 
-  for await (const message of query({ prompt: text, options })) {
+  for await (const message of sdk.query({ prompt: text, options })) {
     if (message.type === 'assistant') {
       for (const block of message.message.content) {
         if (block.type === 'text') {
