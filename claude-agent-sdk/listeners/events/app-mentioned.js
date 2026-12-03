@@ -1,5 +1,5 @@
 import { runCaseyAgent } from '../../agent/index.js';
-import { sessionStore } from '../../thread-context/index.js';
+import { runStore, sessionStore } from '../../thread-context/index.js';
 import { buildFeedbackBlocks } from '../views/feedback-builder.js';
 
 /**
@@ -7,7 +7,8 @@ import { buildFeedbackBlocks } from '../views/feedback-builder.js';
  * @param {import('@slack/bolt').AllMiddlewareArgs & import('@slack/bolt').SlackEventMiddlewareArgs<'app_mention'>} args
  * @returns {Promise<void>}
  */
-export async function handleAppMentioned({ client, context, event, logger, say, sayStream, setStatus }) {
+export async function handleAppMentioned({ client, context, event, logger, say, sayStream }) {
+  const run = runStore.start(event.channel, event.thread_ts || event.ts, event.ts);
   try {
     const channelId = event.channel;
     const text = event.text || '';
@@ -34,17 +35,7 @@ export async function handleAppMentioned({ client, context, event, logger, say, 
       });
     }
 
-    // Set assistant thread status with loading messages
-    await setStatus({
-      status: 'Thinking…',
-      loading_messages: [
-        'Teaching the hamsters to type faster…',
-        'Untangling the internet cables…',
-        'Consulting the office goldfish…',
-        'Polishing up the response just for you…',
-        'Convincing the AI to stop overthinking…',
-      ],
-    });
+    await client.agents.sessions.setStatus({ channel_id: channelId, thread_ts: threadTs, status: 'processing' });
 
     // Get conversation session
     const existingSessionId = sessionStore.getSession(channelId, threadTs, userId);
@@ -55,7 +46,9 @@ export async function handleAppMentioned({ client, context, event, logger, say, 
       cleanedText,
       existingSessionId ?? undefined,
       deps,
+      run,
     );
+    if (run.signal.aborted) return;
 
     // Stream response in thread with feedback buttons
     const streamer = sayStream();
@@ -68,10 +61,21 @@ export async function handleAppMentioned({ client, context, event, logger, say, 
       sessionStore.setSession(channelId, threadTs, userId, newSessionId);
     }
   } catch (e) {
+    if (run.signal.aborted) return;
     logger.error(`Failed to handle app mention: ${e}`);
-    await say({
-      text: `:warning: Something went wrong! (${e})`,
-      thread_ts: event.thread_ts || event.ts,
-    });
+    try {
+      await say({
+        text: `:warning: Something went wrong! (${e})`,
+        thread_ts: event.thread_ts || event.ts,
+      });
+    } finally {
+      await client.agents.sessions.setStatus({
+        channel_id: event.channel,
+        thread_ts: event.thread_ts || event.ts,
+        status: 'active',
+      });
+    }
+  } finally {
+    runStore.finish(event.channel, event.thread_ts || event.ts, run);
   }
 }

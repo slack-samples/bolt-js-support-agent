@@ -130,9 +130,10 @@ const SLACK_MCP_URL = 'https://mcp.slack.com/mcp';
  * @param {string} text - The user's message text.
  * @param {string} [sessionId] - An existing session ID to resume conversation.
  * @param {CaseyDeps} [deps] - Dependencies for tools that need Slack API access.
+ * @param {AbortController} [abortController] - Aborts the run when the stop button is pressed.
  * @returns {Promise<{responseText: string, sessionId: string | null}>}
  */
-export async function runCaseyAgent(text, sessionId = undefined, deps = undefined) {
+export async function runCaseyAgent(text, sessionId = undefined, deps = undefined, abortController = undefined) {
   // Closure-based tools that need deps for Slack API access
   const addEmojiReactionTool = tool(
     'add_emoji_reaction',
@@ -223,6 +224,7 @@ export async function runCaseyAgent(text, sessionId = undefined, deps = undefine
     mcpServers,
     allowedTools,
     permissionMode: 'bypassPermissions',
+    abortController,
     ...(sessionId && { resume: sessionId }),
   };
 

@@ -110,9 +110,10 @@ export const caseyAgent = new Agent({
  * Run the Casey agent, optionally connecting to the Slack MCP server.
  * @param {string | import('@openai/agents').AgentInputItem[]} inputItems
  * @param {import('./deps.js').CaseyDeps} deps
+ * @param {AbortSignal} [signal] - Aborts the run when the stop button is pressed.
  * @returns {Promise<import('@openai/agents').RunResult<any, any>>}
  */
-export async function runCasey(inputItems, deps) {
+export async function runCasey(inputItems, deps, signal = undefined) {
   if (deps.userToken) {
     const mcpServer = new MCPServerStreamableHttp({
       url: SLACK_MCP_URL,
@@ -122,11 +123,11 @@ export async function runCasey(inputItems, deps) {
     try {
       await mcpServer.connect();
       const agentWithMcp = caseyAgent.clone({ mcpServers: [mcpServer] });
-      return await run(agentWithMcp, inputItems, { context: deps, maxTurns: MAX_TURNS });
+      return await run(agentWithMcp, inputItems, { context: deps, maxTurns: MAX_TURNS, signal });
     } finally {
       await mcpServer.close();
     }
   }
 
-  return await run(caseyAgent, inputItems, { context: deps, maxTurns: MAX_TURNS });
+  return await run(caseyAgent, inputItems, { context: deps, maxTurns: MAX_TURNS, signal });
 }

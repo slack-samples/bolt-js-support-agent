@@ -10,14 +10,19 @@ describe('handleMessage', () => {
   beforeEach(() => {
     sessionStore.setSession('C123', '1.0', 'U123', 'session-1');
     args = {
-      client: {},
+      client: {
+        agents: {
+          sessions: {
+            setStatus: mock.fn(async ({ status }) => {
+              if (status === 'processing') throw new Error('stop before running the agent');
+            }),
+          },
+        },
+      },
       context: { botUserId: 'UBOT', userId: 'U123' },
       logger: { error: mock.fn() },
       say: mock.fn(async () => {}),
       sayStream: mock.fn(),
-      setStatus: mock.fn(async () => {
-        throw new Error('stop before running the agent');
-      }),
     };
   });
 
@@ -31,7 +36,13 @@ describe('handleMessage', () => {
       user: 'U123',
     };
     await handleMessage({ ...args, event });
-    assert.strictEqual(args.setStatus.mock.callCount(), 1);
+    assert.deepStrictEqual(
+      args.client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0]),
+      [
+        { channel_id: 'C123', thread_ts: '1.0', status: 'processing' },
+        { channel_id: 'C123', thread_ts: '1.0', status: 'active' },
+      ],
+    );
   });
 
   it('skips a thread reply that mentions the agent, which app_mention answers', async () => {
@@ -44,7 +55,7 @@ describe('handleMessage', () => {
       user: 'U123',
     };
     await handleMessage({ ...args, event });
-    assert.strictEqual(args.setStatus.mock.callCount(), 0);
+    assert.strictEqual(args.client.agents.sessions.setStatus.mock.callCount(), 0);
   });
 
   it('handles a DM that mentions the agent, since app_mention skips DMs', async () => {
@@ -55,8 +66,8 @@ describe('handleMessage', () => {
       ts: '3.0',
       user: 'U123',
     };
-    await handleMessage({ ...args, client: { reactions: { add: mock.fn(async () => {}) } }, event });
-    assert.strictEqual(args.setStatus.mock.callCount(), 1);
+    await handleMessage({ ...args, client: { ...args.client, reactions: { add: mock.fn(async () => {}) } }, event });
+    assert.strictEqual(args.client.agents.sessions.setStatus.mock.calls[0].arguments[0].status, 'processing');
   });
 
   it('skips a thread reply from someone without their own session in the thread', async () => {
@@ -69,7 +80,7 @@ describe('handleMessage', () => {
       user: 'U456',
     };
     await handleMessage({ ...args, context: { ...args.context, userId: 'U456' }, event });
-    assert.strictEqual(args.setStatus.mock.callCount(), 0);
+    assert.strictEqual(args.client.agents.sessions.setStatus.mock.callCount(), 0);
   });
 
   it('looks up an issue submission session under the submitter', async () => {
