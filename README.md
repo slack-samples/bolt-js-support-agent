@@ -87,7 +87,3 @@ Once Casey is running, there are several ways to interact:
 - **Assistant Panel** — Click _Add Agent_ in the top-right corner of Slack, select Casey, and choose a suggested prompt like _Reset Password_, _Request Access_, or _Network Issues_.
 
 For full setup instructions, pick a framework above and follow the README in that directory.
-
-## Local Development
-
-This repo uses [`@slack/bolt`](https://www.npmjs.com/package/@slack/bolt) from npm.
