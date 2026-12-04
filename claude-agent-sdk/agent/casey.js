@@ -132,7 +132,7 @@ export const sdk = { query };
  * @param {string} text - The user's message text.
  * @param {string} [sessionId] - An existing session ID to resume conversation.
  * @param {CaseyDeps} [deps] - Dependencies for tools that need Slack API access.
- * @param {AbortController} [abortController] - Aborts the run when the stop button is pressed.
+ * @param {AbortController} [abortController]
  * @returns {Promise<{responseText: string, sessionId: string | null}>}
  */
 export async function runCaseyAgent(text, sessionId = undefined, deps = undefined, abortController = undefined) {

@@ -110,7 +110,7 @@ export const caseyAgent = new Agent({
  * Run the Casey agent, optionally connecting to the Slack MCP server.
  * @param {string | import('@openai/agents').AgentInputItem[]} inputItems
  * @param {import('./deps.js').CaseyDeps} deps
- * @param {AbortSignal} [signal] - Aborts the run when the stop button is pressed.
+ * @param {AbortSignal} [signal]
  * @returns {Promise<import('@openai/agents').RunResult<any, any>>}
  */
 export async function runCasey(inputItems, deps, signal = undefined) {
