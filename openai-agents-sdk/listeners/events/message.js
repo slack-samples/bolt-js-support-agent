@@ -1,5 +1,5 @@
 import { CaseyDeps, runCasey } from '../../agent/index.js';
-import { conversationStore } from '../../thread-context/index.js';
+import { conversationStore, runStore } from '../../thread-context/index.js';
 import { buildFeedbackBlocks } from '../views/feedback-builder.js';
 
 /**
@@ -37,7 +37,7 @@ function getIssueMetadata(event) {
  * @param {import('@slack/bolt').AllMiddlewareArgs & import('@slack/bolt').SlackEventMiddlewareArgs<'message'>} args
  * @returns {Promise<void>}
  */
-export async function handleMessage({ client, context, event, logger, say, sayStream, setStatus }) {
+export async function handleMessage({ client, context, event, logger, say, sayStream }) {
   // Skip message subtypes (edits, deletes, etc.)
   if (!isGenericMessageEvent(event)) return;
 
@@ -68,6 +68,7 @@ export async function handleMessage({ client, context, event, logger, say, saySt
     return;
   }
 
+  const run = runStore.start(event.channel, event.thread_ts || event.ts, event.ts);
   try {
     const channelId = event.channel;
     const text = event.text || '';
@@ -90,24 +91,15 @@ export async function handleMessage({ client, context, event, logger, say, saySt
       });
     }
 
-    // Set assistant thread status with loading messages
-    await setStatus({
-      status: 'Thinking…',
-      loading_messages: [
-        'Teaching the hamsters to type faster…',
-        'Untangling the internet cables…',
-        'Consulting the office goldfish…',
-        'Polishing up the response just for you…',
-        'Convincing the AI to stop overthinking…',
-      ],
-    });
+    await client.agents.sessions.setStatus({ channel_id: channelId, thread_ts: threadTs, status: 'processing' });
 
     // Run the agent
     /** @type {string | import('@openai/agents').AgentInputItem[]} */
     const inputItems = history ? [...history, { role: 'user', content: text }] : text;
 
     const deps = new CaseyDeps(client, userId, channelId, threadTs, event.ts, context.userToken);
-    const result = await runCasey(inputItems, deps);
+    const result = await runCasey(inputItems, deps, run.signal);
+    if (run.signal.aborted) return;
 
     // Stream response in thread with feedback buttons
     const streamer = sayStream();
@@ -118,10 +110,21 @@ export async function handleMessage({ client, context, event, logger, say, saySt
     // Store conversation history
     conversationStore.setHistory(channelId, threadTs, userId, result.history);
   } catch (e) {
+    if (run.signal.aborted) return;
     logger.error(`Failed to handle message: ${e}`);
-    await say({
-      text: `:warning: Something went wrong! (${e})`,
-      thread_ts: event.thread_ts || event.ts,
-    });
+    try {
+      await say({
+        text: `:warning: Something went wrong! (${e})`,
+        thread_ts: event.thread_ts || event.ts,
+      });
+    } finally {
+      await client.agents.sessions.setStatus({
+        channel_id: event.channel,
+        thread_ts: event.thread_ts || event.ts,
+        status: 'active',
+      });
+    }
+  } finally {
+    runStore.finish(event.channel, event.thread_ts || event.ts, run);
   }
 }
