@@ -1,8 +1,13 @@
 import assert from 'node:assert';
 import { afterEach, describe, it, mock } from 'node:test';
 
+import { setTracingDisabled, Usage } from '@openai/agents';
+
+import { caseyAgent } from '../../../agent/index.js';
 import { handleAppMentioned } from '../../../listeners/events/app-mentioned.js';
-import { conversationStore } from '../../../thread-context/index.js';
+import { conversationStore, runStore } from '../../../thread-context/index.js';
+
+setTracingDisabled(true);
 
 describe('handleAppMentioned', () => {
   afterEach(() => {
@@ -60,5 +65,50 @@ describe('handleAppMentioned', () => {
         { channel_id: 'C123', thread_ts: '1.0', status: 'active' },
       ],
     );
+  });
+
+  it('skips the reply when a stop lands after the agent finishes', async (t) => {
+    const original = caseyAgent.model;
+    caseyAgent.model = {
+      async getResponse() {
+        return {
+          usage: new Usage(),
+          output: [
+            {
+              type: 'message',
+              id: 'msg_1',
+              role: 'assistant',
+              status: 'completed',
+              content: [{ type: 'output_text', text: 'Done.' }],
+            },
+          ],
+          responseId: undefined,
+        };
+      },
+      getStreamedResponse() {
+        throw new Error('Not implemented');
+      },
+    };
+    const stop = () => runStore.stopBefore('C123', '1.0', '2.0');
+    caseyAgent.on('agent_end', stop);
+    t.after(() => {
+      caseyAgent.model = original;
+      caseyAgent.off('agent_end', stop);
+    });
+    const sayStream = mock.fn();
+
+    await handleAppMentioned({
+      client: {
+        agents: { sessions: { setStatus: mock.fn(async () => {}) } },
+        reactions: { add: mock.fn(async () => {}) },
+      },
+      context: { botUserId: 'UBOT', userId: 'U123' },
+      event: { channel: 'C123', text: '<@UBOT> hello', ts: '1.0', user: 'U123' },
+      logger: { error: mock.fn() },
+      say: mock.fn(async () => {}),
+      sayStream,
+    });
+
+    assert.strictEqual(sayStream.mock.callCount(), 0);
   });
 });

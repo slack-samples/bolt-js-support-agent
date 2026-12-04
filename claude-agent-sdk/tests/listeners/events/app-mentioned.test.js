@@ -1,8 +1,9 @@
 import assert from 'node:assert';
 import { afterEach, describe, it, mock } from 'node:test';
 
+import { sdk } from '../../../agent/casey.js';
 import { handleAppMentioned } from '../../../listeners/events/app-mentioned.js';
-import { sessionStore } from '../../../thread-context/index.js';
+import { runStore, sessionStore } from '../../../thread-context/index.js';
 
 describe('handleAppMentioned', () => {
   afterEach(() => {
@@ -60,5 +61,27 @@ describe('handleAppMentioned', () => {
         { channel_id: 'C123', thread_ts: '1.0', status: 'active' },
       ],
     );
+  });
+
+  it('skips the reply when a stop lands after the agent finishes', async (t) => {
+    t.mock.method(sdk, 'query', async function* () {
+      runStore.stopBefore('C123', '1.0', '2.0');
+      yield { type: 'assistant', message: { content: [{ type: 'text', text: 'Done.' }] } };
+    });
+    const sayStream = mock.fn();
+
+    await handleAppMentioned({
+      client: {
+        agents: { sessions: { setStatus: mock.fn(async () => {}) } },
+        reactions: { add: mock.fn(async () => {}) },
+      },
+      context: { botUserId: 'UBOT', userId: 'U123' },
+      event: { channel: 'C123', text: '<@UBOT> hello', ts: '1.0', user: 'U123' },
+      logger: { error: mock.fn() },
+      say: mock.fn(async () => {}),
+      sayStream,
+    });
+
+    assert.strictEqual(sayStream.mock.callCount(), 0);
   });
 });

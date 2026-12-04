@@ -1,8 +1,9 @@
 import assert from 'node:assert';
 import { beforeEach, describe, it, mock } from 'node:test';
 
+import { sdk } from '../../../agent/casey.js';
 import { handleMessage } from '../../../listeners/events/message.js';
-import { sessionStore } from '../../../thread-context/index.js';
+import { runStore, sessionStore } from '../../../thread-context/index.js';
 
 describe('handleMessage', () => {
   let args;
@@ -98,5 +99,22 @@ describe('handleMessage', () => {
     await handleMessage({ ...args, context: { ...args.context, userId: 'UBOT' }, event });
     assert.deepStrictEqual(lookup.mock.calls[0].arguments, ['D123', '5.0', 'U789']);
     mock.restoreAll();
+  });
+
+  it('skips the reply when a stop lands after the agent finishes', async (t) => {
+    t.mock.method(sdk, 'query', async function* () {
+      runStore.stopBefore('C123', '1.0', '3.0');
+      yield { type: 'assistant', message: { content: [{ type: 'text', text: 'Done.' }] } };
+    });
+    const event = {
+      channel: 'C123',
+      channel_type: 'channel',
+      text: 'and then?',
+      thread_ts: '1.0',
+      ts: '2.0',
+      user: 'U123',
+    };
+    await handleMessage({ ...args, client: { agents: { sessions: { setStatus: mock.fn(async () => {}) } } }, event });
+    assert.strictEqual(args.sayStream.mock.callCount(), 0);
   });
 });
